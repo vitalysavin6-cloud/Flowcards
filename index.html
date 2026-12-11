@@ -1,0 +1,677 @@
+<!-- ... existing code ... -->
+    /* 3D Flashcard */
+    .card-stage {
+      perspective: 1200px;
+      width: 100%;
+      flex: 1;
+      min-height: 280px;
+      max-height: 520px;
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .card-inner.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      background: linear-gradient(165deg, #1b1b21 0%, #131317 100%);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(165deg, #162026 0%, #121318 100%);
+      border-color: rgba(34, 211, 238, 0.38);
+    }
+
+    /* Fullscreen Study Overlay */
+    .fullscreen-study {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      z-index: 100;
+      background: #09090b;
+      display: none;
+      flex-direction: column;
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+
+    .fullscreen-study.open {
+      display: flex;
+    }
+<!-- ... existing code ... -->
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-14px);
+      z-index: 120;
+      background: #222229;
+<!-- ... existing code ... -->
+    <!-- Main Views -->
+    <main class="flex-1 px-4 pt-3 pb-4">
+      
+      <!-- TAB 1: STUDY OVERVIEW & LAUNCHER -->
+      <section id="tab-study" class="space-y-3.5">
+        <!-- Clear Dual Counters: Today vs Total Database -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-[#16161b] border border-[#2a2a32] rounded-2xl p-3.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">На сегодня</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-bold" id="todayBadgeCount">25</span>
+            </div>
+            <div class="mt-2 flex flex-col">
+              <span class="text-xl font-extrabold text-white" id="todayRemainingText">25 из 25</span>
+              <span class="text-[11px] text-zinc-400 mt-0.5" id="todayBreakdownText">0 повт · 25 нов</span>
+            </div>
+          </div>
+
+          <div class="bg-[#16161b] border border-[#2a2a32] rounded-2xl p-3.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Всего в базе</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 font-bold" id="totalDbBadge">145</span>
+            </div>
+            <div class="mt-2 flex flex-col">
+              <span class="text-xl font-extrabold text-white" id="totalDbText">145 слов</span>
+              <span class="text-[11px] text-emerald-400 font-semibold mt-0.5" id="learnedDbText">0 изучено</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Deck Switcher -->
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 px-1">Выбор колоды</div>
+          <div class="grid grid-cols-3 gap-1.5 bg-[#121216] p-1 rounded-2xl border border-[#26262e]" id="deckSwitcher">
+            <button type="button" data-deck="all" class="deck-btn py-2.5 px-2 rounded-xl text-xs font-bold bg-[#222229] text-cyan-300 border border-cyan-500/30 transition">
+              Все (145)
+            </button>
+            <button type="button" data-deck="base" class="deck-btn py-2.5 px-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition">
+              База · Топ (105)
+            </button>
+            <button type="button" data-deck="slang" class="deck-btn py-2.5 px-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition">
+              Рэп и сленг (40)
+            </button>
+          </div>
+        </div>
+
+        <!-- Daily Limit & Auto-TTS Controls -->
+        <div class="bg-[#141418] border border-[#27272f] rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-zinc-400 font-medium">Лимит новых:</span>
+            <select id="dailyLimitSelect" class="bg-[#222228] text-white text-xs font-bold rounded-xl px-2.5 py-1.5 border border-[#32323c] outline-none">
+              <option value="15">15 / день</option>
+              <option value="25" selected>25 / день</option>
+              <option value="40">40 / день</option>
+              <option value="9999">Без лимита</option>
+            </select>
+          </div>
+          <button type="button" id="toggleAutoTtsBtn" class="text-xs font-bold px-3 py-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 text-cyan-300 transition active:scale-95">
+            🔊 Автозвучка: ВКЛ
+          </button>
+        </div>
+
+        <!-- Hero Fullscreen Launch Card -->
+        <div class="bg-gradient-to-br from-[#162229] via-[#15151c] to-[#1d1526] border border-cyan-500/30 rounded-3xl p-5 space-y-4 shadow-xl">
+          <div class="flex items-start justify-between gap-3">
+            <div class="space-y-1">
+              <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">
+                Режим погружения
+              </span>
+              <h2 class="text-lg font-extrabold text-white leading-snug" id="heroLaunchTitle">
+                Готово к тренировке: 25 карточек
+              </h2>
+              <p class="text-xs text-zinc-400 leading-relaxed" id="heroLaunchDesc">
+                Карточки откроются на весь экран без нижней панели и отвлечений, с автоматической озвучкой каждой фразы.
+              </p>
+            </div>
+            <div class="text-3xl shrink-0">🎧</div>
+          </div>
+
+          <button type="button" id="startFullscreenStudyBtn" class="w-full py-4 px-4 rounded-2xl bg-gradient-to-r from-cyan-400 to-cyan-500 text-zinc-950 font-extrabold text-base shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition">
+            <span>▶</span>
+            <span id="startBtnLabel">Начать тренировку на весь экран</span>
+          </button>
+
+          <button type="button" id="overviewAddMoreBtn" class="hidden w-full py-3 px-4 rounded-2xl bg-[#22222a] hover:bg-[#2a2a34] border border-[#343440] text-cyan-300 font-bold text-xs active:scale-95 transition">
+            +10 новых карточек сверх нормы на сегодня
+          </button>
+        </div>
+
+        <!-- Mini Tip -->
+        <div class="bg-[#131317] border border-[#23232b] rounded-2xl p-3.5 flex items-center gap-3">
+          <span class="text-xl">💡</span>
+          <p class="text-[11px] text-zinc-400 leading-relaxed">
+            В полноэкранном режиме сначала прослушай фразу на слух (<strong class="text-zinc-200">🔊 1.0x</strong> или <strong class="text-zinc-200">🐢 0.7x</strong>), попробуй понять смысл и только потом нажимай <strong class="text-cyan-300">«Показать перевод»</strong>.
+          </p>
+        </div>
+      </section>
+<!-- ... existing code ... -->
+      <!-- TAB 4: DICTIONARY -->
+      <section id="tab-dict" class="hidden space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Словарь (<span id="dictTotalCount">145</span>)</h2>
+            <p class="text-xs text-zinc-400">Все базовые и сленговые слова в базе</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="exportJsonBtn" class="px-2.5 py-1.5 rounded-xl bg-[#222229] border border-[#32323d] text-[11px] font-bold text-zinc-200 active:scale-95">
+              ⬇ JSON
+            </button>
+            <button type="button" id="restoreMissingSeedsBtn" class="px-2.5 py-1.5 rounded-xl bg-[#222229] border border-[#32323d] text-[11px] font-bold text-cyan-300 active:scale-95">
+              ↻ База 145
+            </button>
+          </div>
+        </div>
+<!-- ... existing code ... -->
+      <button type="button" data-tab="dict" class="nav-item">
+        <span class="text-lg leading-none">📚</span>
+        <span>Словарь</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- FULLSCREEN STUDY MODE (100dvh, hides bottom nav & header) -->
+  <div id="fullscreenStudyModal" class="fullscreen-study">
+    <div class="max-w-[520px] w-full mx-auto h-full flex flex-col justify-between gap-3">
+      <!-- Minimalist Top Bar -->
+      <div class="flex items-center justify-between gap-3 pt-1">
+        <button type="button" id="closeFullscreenStudyBtn" class="px-3 py-2 rounded-xl bg-[#18181e] border border-[#2b2b35] text-xs font-bold text-zinc-200 flex items-center gap-1.5 active:scale-95 transition">
+          <span>✕</span>
+          <span>Закрыть</span>
+        </button>
+
+        <div class="flex-1 flex flex-col items-center gap-1">
+          <span id="fsSessionCounter" class="text-xs font-extrabold text-white tracking-wide">1 / 25</span>
+          <div class="w-full max-w-[180px] h-1.5 bg-[#1e1e26] rounded-full overflow-hidden">
+            <div id="fsProgressBar" class="h-full bg-gradient-to-r from-cyan-400 to-purple-500 rounded-full transition-all duration-300" style="width: 4%"></div>
+          </div>
+        </div>
+
+        <button type="button" id="fsToggleAutoTtsBtn" title="Автоозвучка" class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-base flex items-center justify-center active:scale-95 transition">
+          🔊
+        </button>
+      </div>
+
+      <!-- Center 3D Card Container -->
+      <div id="fsActiveCardArea" class="flex-1 flex flex-col justify-between gap-3 min-h-0">
+        <div class="card-stage" id="cardStage">
+          <div class="card-inner" id="cardInner">
+            <!-- Front Face -->
+            <div class="card-face card-front">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cardDeckLabel" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">
+                  База · Топ слов
+                </span>
+                <span id="cardTagLabel" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-300">
+                  База
+                </span>
+              </div>
+
+              <div class="my-auto py-4 text-center space-y-4">
+                <div id="cardFrontWord" class="text-4xl font-extrabold tracking-tight text-white break-words leading-tight">
+                  figure out
+                </div>
+                <div id="cardFrontExample" class="text-base text-zinc-300 leading-relaxed px-2 italic">
+                  "I'm tryna figure out what he really meant."
+                </div>
+              </div>
+
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-center gap-2.5">
+                  <button type="button" id="speakNormalBtn" class="flex-1 py-3 px-3 rounded-2xl bg-[#24242c] hover:bg-[#2c2c36] border border-[#343440] text-xs font-bold text-white flex items-center justify-center gap-1.5 active:scale-95 transition">
+                    <span>🔊</span> <span>1.0x Норма</span>
+                  </button>
+                  <button type="button" id="speakSlowBtn" class="flex-1 py-3 px-3 rounded-2xl bg-[#24242c] hover:bg-[#2c2c36] border border-[#343440] text-xs font-bold text-cyan-300 flex items-center justify-center gap-1.5 active:scale-95 transition">
+                    <span>🐢</span> <span>0.7x Медленно</span>
+                  </button>
+                </div>
+                <div class="text-center text-[11px] text-zinc-500 font-medium">
+                  Тапни по карточке или нажми кнопку снизу
+                </div>
+              </div>
+            </div>
+
+            <!-- Back Face -->
+            <div class="card-face card-back">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Перевод и смысл</span>
+                <span id="cardBackWordMini" class="text-xs font-bold text-zinc-400">figure out</span>
+              </div>
+
+              <div class="my-auto py-3 text-center space-y-4">
+                <div id="cardBackTranslation" class="text-3xl font-extrabold text-white leading-snug">
+                  разобраться, понять, выяснить
+                </div>
+                <div id="cardBackExampleRu" class="text-sm text-zinc-300 bg-black/35 rounded-2xl p-3.5 border border-white/10 leading-relaxed">
+                  "I'm tryna figure out what he really meant."
+                </div>
+              </div>
+
+              <div class="flex items-center justify-center gap-2.5">
+                <button type="button" id="speakBackNormalBtn" class="flex-1 py-3 px-3 rounded-2xl bg-[#1f2930] border border-cyan-500/30 text-xs font-bold text-white active:scale-95 transition">
+                  🔊 Фраза 1.0x
+                </button>
+                <button type="button" id="speakBackSlowBtn" class="flex-1 py-3 px-3 rounded-2xl bg-[#1f2930] border border-cyan-500/30 text-xs font-bold text-cyan-300 active:scale-95 transition">
+                  🐢 Медленно 0.7x
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thumb-friendly Bottom Controls -->
+        <div class="pt-1">
+          <!-- Reveal Button (Before Flip) -->
+          <button type="button" id="revealAnswerBtn" class="w-full py-4 rounded-2xl bg-cyan-500 text-zinc-950 font-extrabold text-base shadow-lg shadow-cyan-500/20 active:scale-[0.98] transition">
+            Показать перевод
+          </button>
+
+          <!-- 4 SRS Rating Buttons (After Flip) -->
+          <div id="ratingButtonsRow" class="hidden grid grid-cols-4 gap-2">
+            <button type="button" data-grade="again" class="grade-btn py-3.5 px-1 rounded-2xl bg-red-500/15 border border-red-500/40 text-red-300 flex flex-col items-center gap-0.5 active:scale-95 transition">
+              <span class="text-xs font-extrabold">Снова</span>
+              <span class="text-[10px] opacity-80" id="hintAgain">1 мин</span>
+            </button>
+            <button type="button" data-grade="hard" class="grade-btn py-3.5 px-1 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 flex flex-col items-center gap-0.5 active:scale-95 transition">
+              <span class="text-xs font-extrabold">Трудно</span>
+              <span class="text-[10px] opacity-80" id="hintHard">12 ч</span>
+            </button>
+            <button type="button" data-grade="good" class="grade-btn py-3.5 px-1 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 flex flex-col items-center gap-0.5 active:scale-95 transition">
+              <span class="text-xs font-extrabold">Хорошо</span>
+              <span class="text-[10px] opacity-80" id="hintGood">1 дн</span>
+            </button>
+            <button type="button" data-grade="easy" class="grade-btn py-3.5 px-1 rounded-2xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 flex flex-col items-center gap-0.5 active:scale-95 transition">
+              <span class="text-xs font-extrabold">Легко</span>
+              <span class="text-[10px] opacity-80" id="hintEasy">4 дн</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fullscreen Victory / Completion Screen -->
+      <div id="doneTodayBox" class="hidden my-auto bg-[#15151b] border border-[#2a2a36] rounded-3xl p-6 text-center space-y-5 shadow-2xl">
+        <div class="text-5xl">🏆</div>
+        <div class="space-y-1.5">
+          <h3 class="text-xl font-extrabold text-white">Тренировка завершена!</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed" id="doneTodaySubtitle">
+            Ты отработал все карточки на сегодня.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 text-left">
+          <div class="bg-[#101015] border border-[#262630] rounded-2xl p-3">
+            <div class="text-[11px] text-zinc-400">Пройдено за сессию</div>
+            <div class="text-lg font-extrabold text-cyan-300 mt-0.5" id="victorySessionCount">25 слов</div>
+          </div>
+          <div class="bg-[#101015] border border-[#262630] rounded-2xl p-3">
+            <div class="text-[11px] text-zinc-400">Всего изучено в базе</div>
+            <div class="text-lg font-extrabold text-emerald-400 mt-0.5" id="victoryTotalLearned">25 / 145</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2.5 pt-1">
+          <button type="button" id="addMoreTodayBtn" class="w-full py-3.5 rounded-2xl bg-cyan-500 text-zinc-950 font-extrabold text-sm active:scale-95 transition">
+            +10 новых карточек
+          </button>
+          <button type="button" id="victoryBackToMenuBtn" class="w-full py-3 rounded-2xl bg-[#22222a] text-zinc-200 font-bold text-xs border border-[#32323c] active:scale-95 transition">
+            Вернуться в меню
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress Backup Code Modal -->
+<!-- ... existing code ... -->
+    let currentTab = 'study';
+    let currentCard = null;
+    let isFlipped = false;
+    let isFullscreenOpen = false;
+    let sessionTotal = 0;
+    let sessionCompleted = 0;
+    let lastSpokenId = null;
+    let addSelectedDeck = 'base';
+<!-- ... existing code ... -->
+    function updateCountersAndHeader() {
+      const info = getStudyQueueInfo();
+      const totalAll = cards.length;
+      const baseCount = cards.filter((c) => c.deck === 'base').length;
+      const slangCount = cards.filter((c) => c.deck === 'slang').length;
+      const learnedAll = cards.filter((c) => (c.reps || 0) > 0).length;
+
+      const limit = Number(settings.dailyNewLimit) || 25;
+      const dailyTarget = limit >= 9999 ? info.totalPoolCount : limit + (stats.bonusNewToday || 0);
+
+      // Top dual badges
+      $('todayBadgeCount').textContent = info.queue.length;
+      $('todayRemainingText').textContent = `${info.queue.length} из ${dailyTarget}`;
+      $('todayBreakdownText').textContent = `${info.dueReviewsCount} повт · ${info.todayNewCount} нов`;
+
+      $('totalDbBadge').textContent = totalAll;
+      $('totalDbText').textContent = `${totalAll} слов`;
+      $('learnedDbText').textContent = `${learnedAll} изучено`;
+
+      $('streakBadge').textContent = `🔥 ${stats.streak || 1} дн.`;
+      $('dictTotalCount').textContent = totalAll;
+
+      // Overview Hero Launch Card
+      if (info.queue.length > 0) {
+        $('heroLaunchTitle').textContent = `Готово к тренировке: ${info.queue.length} карточек`;
+        $('heroLaunchDesc').textContent = 'Карточки откроются на весь экран без нижней панели и отвлечений, с автоматической озвучкой каждой фразы.';
+        $('startBtnLabel').textContent = `Начать тренировку (${info.queue.length})`;
+        $('overviewAddMoreBtn').classList.add('hidden');
+      } else {
+        $('heroLaunchTitle').textContent = 'Дневная норма выполнена! 🔥';
+        $('heroLaunchDesc').textContent = `Все запланированные карточки на сегодня пройдены. В общей базе ${totalAll} слов (изучено ${learnedAll}).`;
+        $('startBtnLabel').textContent = 'Открыть экран тренировки';
+        $('overviewAddMoreBtn').classList.remove('hidden');
+      }
+
+      // Deck buttons text
+      document.querySelectorAll('.deck-btn').forEach((btn) => {
+        const d = btn.dataset.deck;
+        if (d === 'all') btn.textContent = `Все (${totalAll})`;
+        if (d === 'base') btn.textContent = `База · Топ (${baseCount})`;
+        if (d === 'slang') btn.textContent = `Рэп и сленг (${slangCount})`;
+
+        if (d === settings.selectedDeck) {
+          btn.className = 'deck-btn py-2.5 px-2 rounded-xl text-xs font-bold bg-[#222229] text-cyan-300 border border-cyan-500/30 transition';
+        } else {
+          btn.className = 'deck-btn py-2.5 px-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition';
+        }
+      });
+
+      // Controls sync
+      $('dailyLimitSelect').value = String(settings.dailyNewLimit);
+      $('toggleAutoTtsBtn').textContent = settings.autoTts ? '🔊 Автозвучка: ВКЛ' : '🔇 Автозвучка: ВЫКЛ';
+      $('toggleAutoTtsBtn').className = settings.autoTts
+        ? 'text-xs font-bold px-3 py-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 text-cyan-300 transition active:scale-95'
+        : 'text-xs font-bold px-3 py-1.5 rounded-xl border border-[#32323c] bg-[#222228] text-zinc-400 transition active:scale-95';
+
+      $('fsToggleAutoTtsBtn').textContent = settings.autoTts ? '🔊' : '🔇';
+      $('fsToggleAutoTtsBtn').className = settings.autoTts
+        ? 'w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-base flex items-center justify-center active:scale-95 transition'
+        : 'w-10 h-10 rounded-xl bg-[#18181e] border border-[#2b2b35] text-zinc-500 text-base flex items-center justify-center active:scale-95 transition';
+    }
+
+    function setCardFlipState(flipped) {
+      isFlipped = flipped;
+      $('cardInner').classList.toggle('flipped', isFlipped);
+      if (isFlipped) {
+        $('revealAnswerBtn').classList.add('hidden');
+        $('ratingButtonsRow').classList.remove('hidden');
+      } else {
+        $('revealAnswerBtn').classList.remove('hidden');
+        $('ratingButtonsRow').classList.add('hidden');
+      }
+    }
+
+    function openFullscreenStudy() {
+      const info = getStudyQueueInfo();
+      sessionTotal = Math.max(info.queue.length, 1);
+      sessionCompleted = 0;
+      lastSpokenId = null;
+      isFullscreenOpen = true;
+      $('fullscreenStudyModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+      renderStudy();
+    }
+
+    function closeFullscreenStudy() {
+      isFullscreenOpen = false;
+      $('fullscreenStudyModal').classList.remove('open');
+      document.body.style.overflow = '';
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      updateCountersAndHeader();
+    }
+
+    function renderStudy() {
+      updateCountersAndHeader();
+      if (!isFullscreenOpen) return;
+
+      const info = getStudyQueueInfo();
+      const totalAll = cards.length;
+      const learnedAll = cards.filter((c) => (c.reps || 0) > 0).length;
+
+      if (info.queue.length === 0) {
+        currentCard = null;
+        $('fsActiveCardArea').classList.add('hidden');
+        $('doneTodayBox').classList.remove('hidden');
+        $('fsSessionCounter').textContent = `${sessionCompleted} / ${Math.max(sessionTotal, sessionCompleted)}`;
+        $('fsProgressBar').style.width = '100%';
+        $('doneTodaySubtitle').textContent = `Ты отработал все запланированные карточки на сегодня. В общей базе ${totalAll} слов.`;
+        $('victorySessionCount').textContent = `${sessionCompleted} слов`;
+        $('victoryTotalLearned').textContent = `${learnedAll} / ${totalAll}`;
+        return;
+      }
+
+      $('fsActiveCardArea').classList.remove('hidden');
+      $('doneTodayBox').classList.add('hidden');
+
+      const totalForBar = Math.max(sessionTotal, sessionCompleted + info.queue.length);
+      const currentStep = Math.min(totalForBar, sessionCompleted + 1);
+      const pct = Math.min(100, Math.round((sessionCompleted / totalForBar) * 100));
+      $('fsSessionCounter').textContent = `${currentStep} / ${totalForBar}`;
+      $('fsProgressBar').style.width = `${Math.max(5, pct)}%`;
+
+      const nextCard = info.queue[0];
+      const isNewCardShown = !currentCard || currentCard.id !== nextCard.id;
+      currentCard = nextCard;
+
+      if (isNewCardShown) {
+        setCardFlipState(false);
+      }
+
+      $('cardDeckLabel').textContent = currentCard.deck === 'slang' ? '🔥 Рэп и сленг' : '📚 База · Топ слов';
+      $('cardTagLabel').textContent = currentCard.tag || (currentCard.deck === 'slang' ? 'Сленг' : 'База');
+      $('cardFrontWord').textContent = currentCard.word;
+      $('cardFrontExample').textContent = currentCard.example ? `"${currentCard.example}"` : '';
+
+      $('cardBackWordMini').textContent = currentCard.word;
+      $('cardBackTranslation').textContent = currentCard.translation;
+      $('cardBackExampleRu').textContent = currentCard.example ? `"${currentCard.example}"` : 'Добавь свой пример во вкладке «Добавить»';
+
+      // Interval previews
+      const iv = currentCard.interval || 0;
+      $('hintAgain').textContent = '1 мин';
+      $('hintHard').textContent = iv === 0 ? '12 ч' : `${Math.max(1, Math.round(iv * 1.2))} дн`;
+      $('hintGood').textContent = iv === 0 ? '1 дн' : `${Math.max(2, Math.round(iv * (currentCard.ease || 2.5)))} дн`;
+      $('hintEasy').textContent = iv === 0 ? '4 дн' : `${Math.max(4, Math.round(iv * 3.2))} дн`;
+
+      // Auto-speak on card open in fullscreen mode
+      if (settings.autoTts && lastSpokenId !== currentCard.id) {
+        lastSpokenId = currentCard.id;
+        setTimeout(() => speakText(currentCard.word, 1.0), 120);
+      }
+    }
+
+    function gradeCurrentCard(grade) {
+      if (!currentCard) return;
+      ensureDayRollover();
+
+      const idx = cards.findIndex((c) => c.id === currentCard.id);
+      if (idx === -1) return;
+
+      const card = { ...cards[idx] };
+      const wasUnseen = (card.reps || 0) === 0;
+      const now = Date.now();
+      const DAY = 24 * 60 * 60 * 1000;
+
+      if (grade === 'again') {
+        card.reps = 1;
+        card.interval = 0;
+        card.ease = Math.max(1.3, (card.ease || 2.5) - 0.2);
+        card.due = now + 60 * 1000;
+      } else if (grade === 'hard') {
+        card.reps = (card.reps || 0) + 1;
+        card.interval = card.interval === 0 ? 0.5 : Math.max(1, Math.round(card.interval * 1.2));
+        card.ease = Math.max(1.3, (card.ease || 2.5) - 0.15);
+        card.due = now + card.interval * DAY;
+      } else if (grade === 'good') {
+        card.reps = (card.reps || 0) + 1;
+        card.interval = card.interval === 0 ? 1 : Math.max(2, Math.round(card.interval * (card.ease || 2.5)));
+        card.due = now + card.interval * DAY;
+      } else if (grade === 'easy') {
+        card.reps = (card.reps || 0) + 1;
+        card.interval = card.interval === 0 ? 4 : Math.max(4, Math.round(card.interval * 3.2));
+        card.ease = (card.ease || 2.5) + 0.15;
+        card.due = now + card.interval * DAY;
+      }
+
+      if (wasUnseen) {
+        stats.newStudiedToday = (stats.newStudiedToday || 0) + 1;
+      }
+      if (grade !== 'again') {
+        sessionCompleted += 1;
+      }
+
+      cards[idx] = card;
+      lastSpokenId = null;
+      persistAll(true);
+      renderStudy();
+    }
+<!-- ... existing code ... -->
+    // Event Bindings
+    function bindEvents() {
+      // Bottom Nav
+      document.querySelectorAll('.nav-item').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Fullscreen Study Open / Close
+      $('startFullscreenStudyBtn').addEventListener('click', openFullscreenStudy);
+      $('closeFullscreenStudyBtn').addEventListener('click', closeFullscreenStudy);
+      $('victoryBackToMenuBtn').addEventListener('click', closeFullscreenStudy);
+
+      // Card Flip & Reveal Button
+      $('cardStage').addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        setCardFlipState(!isFlipped);
+      });
+      $('revealAnswerBtn').addEventListener('click', () => setCardFlipState(true));
+
+      // Speech Buttons
+      $('speakNormalBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (currentCard) speakText(currentCard.word, 1.0);
+      });
+      $('speakSlowBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (currentCard) speakText(currentCard.word, 0.7);
+      });
+      $('speakBackNormalBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (currentCard) speakText(currentCard.example || currentCard.word, 1.0);
+      });
+      $('speakBackSlowBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (currentCard) speakText(currentCard.example || currentCard.word, 0.7);
+      });
+
+      // Rating Buttons
+      document.querySelectorAll('.grade-btn').forEach((btn) => {
+        btn.addEventListener('click', () => gradeCurrentCard(btn.dataset.grade));
+      });
+
+      // Daily Limit & AutoTTS
+      $('dailyLimitSelect').addEventListener('change', (e) => {
+        settings.dailyNewLimit = Number(e.target.value);
+        persistAll(true);
+        renderStudy();
+      });
+
+      const handleToggleAutoTts = () => {
+        settings.autoTts = !settings.autoTts;
+        persistAll(true);
+        updateCountersAndHeader();
+        if (settings.autoTts && isFullscreenOpen && currentCard) {
+          speakText(currentCard.word, 1.0);
+        }
+      };
+      $('toggleAutoTtsBtn').addEventListener('click', handleToggleAutoTts);
+      $('fsToggleAutoTtsBtn').addEventListener('click', handleToggleAutoTts);
+
+      // Deck Switcher
+      document.querySelectorAll('.deck-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          settings.selectedDeck = btn.dataset.deck;
+          lastSpokenId = null;
+          persistAll(true);
+          renderStudy();
+        });
+      });
+
+      // Bonus +10 Today (both from Victory screen & Overview screen)
+      $('addMoreTodayBtn').addEventListener('click', () => {
+        stats.bonusNewToday = (stats.bonusNewToday || 0) + 10;
+        sessionTotal += 10;
+        persistAll(true);
+        renderStudy();
+        showToast('+10 новых карточек добавлено!');
+      });
+
+      $('overviewAddMoreBtn').addEventListener('click', () => {
+        stats.bonusNewToday = (stats.bonusNewToday || 0) + 10;
+        persistAll(true);
+        openFullscreenStudy();
+      });
+<!-- ... existing code ... -->
+      $('restoreMissingSeedsBtn').addEventListener('click', () => {
+        const seed = buildFullSeedCards();
+        const existingIds = new Set(cards.map((c) => c.id));
+        const missing = seed.filter((c) => !existingIds.has(c.id));
+        if (missing.length === 0) {
+          showToast(`Все ${cards.length} слов на месте ✓`);
+          return;
+        }
+        cards = [...cards, ...missing];
+        persistAll();
+        renderDict();
+        updateCountersAndHeader();
+        showToast(`Дозагружено ${missing.length} слов!`);
+      });
+
+      $('exportJsonBtn').addEventListener('click', () => {
+        try {
+          const payload = JSON.stringify({ cards, videos, stats, settings }, null, 2);
+          const blob = new Blob([payload], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `flowcards_backup_${getTodayKey()}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('JSON-бэкап скачан ✓');
+        } catch (e) {
+          showToast('Используй кнопку 🔑 Код сверху');
+        }
+      });
+<!-- ... existing code ... -->
